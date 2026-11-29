@@ -18,6 +18,8 @@ const chat_router_1 = __importDefault(require("./routes/chat-router"));
 const notification_routes_1 = __importDefault(require("./routes/notification-routes"));
 // import socketMiddleware from "./middelware/auth-req";
 const socket_1 = require("./socket"); // Import the Socket.IO setup
+const swagger_ui_express_1 = __importDefault(require("swagger-ui-express"));
+const swagger_1 = __importDefault(require("./utils/swagger"));
 const PORT = process.env.PORT || 3000;
 const allowedOrigins = [
     "http://localhost:5173",
@@ -27,6 +29,7 @@ const allowedOrigins = [
 ];
 const app = (0, express_1.default)();
 const server = http_1.default.createServer(app);
+app.use('/api-docs', swagger_ui_express_1.default.serve, swagger_ui_express_1.default.setup(swagger_1.default));
 exports.io = new socket_io_1.Server(server, {
     cors: {
         origin: true, // Use the same allowedOrigins array
@@ -60,10 +63,23 @@ async function main() {
     app.use("/api/user", user_routes_1.userRoutes);
     app.use("/api/images", image_route_1.uploadRoutes);
     app.use("/api/chat", chat_router_1.default);
-    app.use("/api/notification", notification_routes_1.default);
-    app.get("/", (req, res) => res.json("Express on render"));
+    app.use('/api/notification', notification_routes_1.default);
+    // Catch-all error handler so a failing request returns 500 instead of crashing
+    app.use((err, req, res, next) => {
+        console.error(`Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+        if (res.headersSent)
+            return next(err);
+        res.status(500).json({ error: "Internal server error" });
+    });
     server.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });
 }
-main();
+// Safety net: log unexpected async errors instead of letting Node exit with status 1
+process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled promise rejection:", reason);
+});
+main().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+});

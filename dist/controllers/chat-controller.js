@@ -22,30 +22,40 @@ async function findOrCreateChatroom(req, res) {
     if (!userId1 || !userId2 || !senderId || !messageText) {
         return res.status(400).json({ error: 'userId1, userId2, senderId, and message are required' });
     }
-    // Create an array of user IDs
-    const userIds = [userId1, userId2];
-    // Check for existing chatroom with the participants
-    let chatRoom = await chat_room_model_1.default.findOne({
-        participants: { $all: userIds, $size: userIds.length }
-    }).exec();
-    // If no chatroom is found, create a new one
-    if (!chatRoom) {
-        chatRoom = new chat_room_model_1.default({ participants: userIds });
-        await chatRoom.save();
-        // Create the new message with explicit type
-        const newMessage = new message_model_1.default({
-            chatRoom: chatRoom._id,
-            sender: senderId,
-            message: messageText,
-        });
-        // Save the message to the database
-        await newMessage.save();
-        // Update the chatroom with the last message
-        chatRoom.lastMessage = newMessage._id; // Explicitly cast to ObjectId
-        chatRoom.messages.push(newMessage._id); // Explicitly cast to ObjectId
-        await chatRoom.save();
+    const ids = [userId1, userId2, senderId];
+    if (!ids.every((id) => mongoose_1.default.Types.ObjectId.isValid(id))) {
+        return res.status(400).json({ error: 'Invalid user ID' });
     }
-    res.status(200).json(chatRoom);
+    try {
+        // Create an array of user IDs
+        const userIds = [userId1, userId2];
+        // Check for existing chatroom with the participants
+        let chatRoom = await chat_room_model_1.default.findOne({
+            participants: { $all: userIds, $size: userIds.length }
+        }).exec();
+        // If no chatroom is found, create a new one
+        if (!chatRoom) {
+            chatRoom = new chat_room_model_1.default({ participants: userIds });
+            await chatRoom.save();
+            // Create the new message with explicit type
+            const newMessage = new message_model_1.default({
+                chatRoom: chatRoom._id,
+                sender: senderId,
+                message: messageText,
+            });
+            // Save the message to the database
+            await newMessage.save();
+            // Update the chatroom with the last message
+            chatRoom.lastMessage = newMessage._id; // Explicitly cast to ObjectId
+            chatRoom.messages.push(newMessage._id); // Explicitly cast to ObjectId
+            await chatRoom.save();
+        }
+        res.status(200).json(chatRoom);
+    }
+    catch (error) {
+        console.error("Error finding or creating chat room:", error);
+        res.status(500).json({ error: "An error occurred while finding or creating the chat room" });
+    }
 }
 // Send a message
 async function sendMessage(req, res) {
@@ -74,14 +84,20 @@ async function getChatHistory(req, res) {
     if (!mongoose_1.default.Types.ObjectId.isValid(roomId)) {
         return res.status(400).json({ message: "Invalid room ID" });
     }
-    const chatRoom = await chat_room_model_1.default.findById(roomId)
-        .populate('messages')
-        .populate('participants', 'name email firstName lastName')
-        .exec();
-    if (!chatRoom) {
-        return res.status(404).json({ message: "Chat room not found" });
+    try {
+        const chatRoom = await chat_room_model_1.default.findById(roomId)
+            .populate('messages')
+            .populate('participants', 'name email firstName lastName')
+            .exec();
+        if (!chatRoom) {
+            return res.status(404).json({ message: "Chat room not found" });
+        }
+        res.status(200).json(chatRoom);
     }
-    res.status(200).json(chatRoom);
+    catch (error) {
+        console.error("Error retrieving chat history:", error);
+        res.status(500).json({ error: "An error occurred while retrieving chat history" });
+    }
 }
 // Get all chatroom IDs for a specific user
 async function getUserChatRooms(req, res) {

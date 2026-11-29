@@ -1,4 +1,4 @@
-import express, { Application, Express } from "express";
+import express, { Express, NextFunction, Request, Response } from "express";
 import http from "http";
 import { Server } from "socket.io";
 import cors from "cors";
@@ -76,9 +76,24 @@ async function main() {
   app.use('/api/notification', notificationRoutes);
 
 
+  // Catch-all error handler so a failing request returns 500 instead of crashing
+  app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+    console.error(`Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+    if (res.headersSent) return next(err);
+    res.status(500).json({ error: "Internal server error" });
+  });
+
   server.listen(PORT,  () => {
     console.log(`Server running on port ${PORT}`);
   });
 }
 
-main();
+// Safety net: log unexpected async errors instead of letting Node exit with status 1
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+});
+
+main().catch((err) => {
+  console.error("Failed to start server:", err);
+  process.exit(1);
+});
