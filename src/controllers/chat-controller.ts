@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import ChatRoom, { IChatRoom } from "../models/chat-room-model";
 import Chat, { IChat } from "../models/message-model";
 import mongoose from "mongoose";
-import { io } from "../index";
+import { getIO } from "../socket";
 
 // Create or find a chat room between two users
 async function findOrCreateChatroom(req: Request, res: Response) {
@@ -74,7 +74,7 @@ async function sendMessage(req: Request, res: Response) {
       }).exec();
       
       // Emit the new message to the chat room via Socket.IO
-      io.to(roomId).emit("message", chat);
+      getIO()?.to(roomId).emit("message", chat);
 
       res.status(200).json(chat);
   } catch (error) {

@@ -11,7 +11,7 @@ exports.getParticipantsAndLastMessageByRoomId = getParticipantsAndLastMessageByR
 const chat_room_model_1 = __importDefault(require("../models/chat-room-model"));
 const message_model_1 = __importDefault(require("../models/message-model"));
 const mongoose_1 = __importDefault(require("mongoose"));
-const index_1 = require("../index");
+const socket_1 = require("../socket");
 // Create or find a chat room between two users
 async function findOrCreateChatroom(req, res) {
     // Extract user IDs, sender, and message from query parameters
@@ -70,7 +70,7 @@ async function sendMessage(req, res) {
             updatedAt: Date.now(),
         }).exec();
         // Emit the new message to the chat room via Socket.IO
-        index_1.io.to(roomId).emit("message", chat);
+        (0, socket_1.getIO)()?.to(roomId).emit("message", chat);
         res.status(200).json(chat);
     }
     catch (error) {

@@ -1,3 +1,4 @@
+import path from 'path';
 import swaggerJsdoc from 'swagger-jsdoc';
 
 const options = {
@@ -24,7 +25,7 @@ const options = {
       },
     },
   },
-  apis: ['./src/routes/*.ts'],
+  apis: [path.join(process.cwd(), 'src/routes/*.ts')],
 };
 
 const specs = swaggerJsdoc(options);
