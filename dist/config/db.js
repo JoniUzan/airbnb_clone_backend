@@ -8,17 +8,22 @@ exports.connectDB = connectDB;
 const mongoose_1 = __importDefault(require("mongoose"));
 const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config(); // Load env vars
+// Reuse one connection across requests. On Vercel each function instance
+// stays warm between requests, so we must not reconnect every time.
+let connectionPromise = null;
 async function connectDB() {
-    try {
-        const mongoUri = process.env.MONGO_URI;
-        if (!mongoUri) {
-            throw new Error("MONGO_URI is not defined in the environment variables");
-        }
-        await mongoose_1.default.connect(mongoUri);
-        console.log("MongoDB connected");
+    if (mongoose_1.default.connection.readyState === 1)
+        return;
+    const mongoUri = process.env.MONGO_URI;
+    if (!mongoUri) {
+        throw new Error("MONGO_URI is not defined in the environment variables");
     }
-    catch (err) {
-        console.error("MongoDB connection error:", err instanceof Error ? err.message : String(err));
-        process.exit(1); // Exit process with failure
+    if (!connectionPromise) {
+        connectionPromise = mongoose_1.default.connect(mongoUri).catch((err) => {
+            connectionPromise = null; // allow a retry on the next request
+            throw err;
+        });
     }
+    await connectionPromise;
+    console.log("MongoDB connected");
 }

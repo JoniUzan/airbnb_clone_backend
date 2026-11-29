@@ -2,8 +2,18 @@ import { Server, Socket } from "socket.io";
 import ChatRoom from "./models/chat-room-model";
 import Chat from "./models/message-model";
 
+// Socket.IO only runs on a long-lived server (local / Render / Docker).
+// On Vercel there is no socket server, so getIO() returns null.
+let ioInstance: Server | null = null;
+
+export function getIO(): Server | null {
+  return ioInstance;
+}
+
 // Function to set up Socket.IO
 export function setupSocketIO(io: Server) {
+  ioInstance = io;
+
   io.on("connection", (socket: Socket) => {
     console.log(`User connected: ${socket.id}`);
 
@@ -11,6 +21,10 @@ export function setupSocketIO(io: Server) {
     socket.on("joinRoom", (roomId: string) => {
       socket.join(roomId);
       console.log(`User ${socket.id} joined room ${roomId}`);
+    });
+
+    socket.on("leaveRoom", (roomId: string) => {
+      socket.leave(roomId);
     });
 
     // Handle send message

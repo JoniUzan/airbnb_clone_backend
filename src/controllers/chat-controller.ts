@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import ChatRoom, { IChatRoom } from "../models/chat-room-model";
 import Chat, { IChat } from "../models/message-model";
 import mongoose from "mongoose";
-import { io } from "../index";
+import { getIO } from "../socket";
 
 // Create or find a chat room between two users
 async function findOrCreateChatroom(req: Request, res: Response) {
@@ -16,6 +16,12 @@ async function findOrCreateChatroom(req: Request, res: Response) {
       return res.status(400).json({ error: 'userId1, userId2, senderId, and message are required' });
   }
 
+  const ids = [userId1, userId2, senderId];
+  if (!ids.every((id) => mongoose.Types.ObjectId.isValid(id))) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+  }
+
+  try {
   // Create an array of user IDs
   const userIds = [userId1, userId2];
 
@@ -46,6 +52,10 @@ async function findOrCreateChatroom(req: Request, res: Response) {
   }
 
   res.status(200).json(chatRoom);
+  } catch (error) {
+      console.error("Error finding or creating chat room:", error);
+      res.status(500).json({ error: "An error occurred while finding or creating the chat room" });
+  }
 }
 
 // Send a message
@@ -64,7 +74,7 @@ async function sendMessage(req: Request, res: Response) {
       }).exec();
       
       // Emit the new message to the chat room via Socket.IO
-      io.to(roomId).emit("message", chat);
+      getIO()?.to(roomId).emit("message", chat);
 
       res.status(200).json(chat);
   } catch (error) {
@@ -81,6 +91,7 @@ async function getChatHistory(req: Request, res: Response) {
         return res.status(400).json({ message: "Invalid room ID" });
     }
 
+  try {
     const chatRoom: IChatRoom | null = await ChatRoom.findById(roomId)
       .populate('messages')
       .populate('participants', 'name email firstName lastName')
@@ -91,6 +102,10 @@ async function getChatHistory(req: Request, res: Response) {
     }
   
     res.status(200).json(chatRoom);
+  } catch (error) {
+    console.error("Error retrieving chat history:", error);
+    res.status(500).json({ error: "An error occurred while retrieving chat history" });
+  }
 }
 
 // Get all chatroom IDs for a specific user

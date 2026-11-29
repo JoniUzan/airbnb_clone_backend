@@ -47,3 +47,25 @@ The backend is structured to follow a modular design:
 ## Repository Links
 - [Frontend Repository](https://github.com/your-username/airbnb-clone-frontend)
 - [Backend Repository](https://github.com/your-username/airbnb-clone-backend)
+
+## Deploying to Vercel
+
+The Express app lives in `src/app.ts`. Vercel runs it through `api/index.ts`
+as a serverless function; `src/index.ts` is only used for local dev, Render
+or Docker (it also starts Socket.IO, which Vercel does not support, so the
+frontend polls for new chat messages instead).
+
+1. In Vercel, **Add New → Project** and import this repository. Leave the
+   framework preset as **Other** and the build/output settings empty.
+2. Add these environment variables (Project → Settings → Environment Variables):
+   - `MONGO_URI`
+   - `JWT_SECRET`
+   - `GOOGLE_CLIENT_ID` (same value as the frontend's `VITE_GOOGLE_CLIENT_ID`)
+   - `CLOUD_NAME`, `API_KEY`, `API_SECRET` (Cloudinary)
+   - `CORS_ORIGINS` (optional, comma-separated extra allowed frontend origins)
+3. In MongoDB Atlas → Network Access, allow `0.0.0.0/0` (Vercel has no fixed IPs).
+4. Check `https://<your-backend>.vercel.app/api/health` returns `{"status":"ok"}`.
+5. In the frontend's Vercel project, set `VITE_BACKEND_BASE_URL` to
+   `https://<your-backend>.vercel.app/api` and redeploy.
+
+Note: Vercel limits request bodies to 4.5 MB, so image uploads must stay under that per request.
