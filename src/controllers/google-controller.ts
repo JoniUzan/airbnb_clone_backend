@@ -1,12 +1,15 @@
 import { NextFunction, Request, Response } from "express";
-import { jwtDecode } from "jwt-decode";
+import { OAuth2Client } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import bcryptjs from "bcryptjs";
 import User, { IUser } from "../models/user-model";
 import { Document } from "mongoose";
 
 const SALT_ROUNDS = 10;
-const { JWT_SECRET } = process.env;
+const { JWT_SECRET, GOOGLE_CLIENT_ID } = process.env;
+
+// Verifies Google ID tokens (signature, expiry, issuer and audience)
+const googleClient = new OAuth2Client();
 
 interface GoogleCredential {
   email: string;
@@ -33,13 +36,39 @@ async function verifyGoogle(
 ) {
   const { credential } = req.body;
 
+  if (!GOOGLE_CLIENT_ID) {
+    console.error("GOOGLE_CLIENT_ID is not defined in the environment variables");
+    return res.status(500).json({ error: "Google sign-in is not configured" });
+  }
+
+  if (!credential || typeof credential !== "string") {
+    return res.status(400).json({ error: "Google credential is required" });
+  }
+
   let credentialDecoded: GoogleCredential;
 
   try {
-    credentialDecoded = jwtDecode(credential) as GoogleCredential;
+    // Checks the token was really issued by Google for this app
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+
+    if (!payload?.email || !payload.email_verified) {
+      return res.status(401).json({ error: "Google account email is not verified" });
+    }
+
+    credentialDecoded = {
+      email: payload.email,
+      given_name: payload.given_name ?? "",
+      family_name: payload.family_name ?? "",
+      picture: payload.picture ?? "",
+    };
     req.credentialDecoded = credentialDecoded;
   } catch (err) {
-    return res.status(500).json({ error: (err as Error).message });
+    console.error("Google token verification failed:", (err as Error).message);
+    return res.status(401).json({ error: "Invalid Google credential" });
   }
 
   try {
